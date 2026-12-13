@@ -10,6 +10,11 @@ A GitHub Actions workflow scrapes the profile once a day, commits the snapshot
 to this repository, and redeploys the dashboard. No machine of yours needs to
 be running.
 
+> **Google now refuses GitHub's runners.** Since 2026-10-30 every direct scrape
+> from Actions has been answered with `403`. Daily updates need a free
+> [SerpApi](https://serpapi.com) key stored as the repository secret
+> `SERPAPI_API_KEY`; see [SerpApi fallback](#serpapi-fallback).
+
 ## How it works
 
 ```
@@ -77,6 +82,30 @@ Snapshots are committed only when the data changed, and a failed scrape writes
 nothing, so the history never gains a bogus point. Pushes touching
 `scholar_counter/**` redeploy the site without scraping.
 
+### SerpApi fallback
+
+Rotating runners stopped being enough on 2026-10-30: from then on Google
+refused every one of them, run after run, for weeks. When a direct scrape fails
+and a SerpApi key is configured, the scraper asks SerpApi's
+[Google Scholar Author API](https://serpapi.com/google-scholar-author-api)
+for the same profile table instead. Scholar itself is always tried first, so a
+day Google does serve the runner costs no search.
+
+To enable it:
+
+1. Sign up at <https://serpapi.com>. The free plan gives 250 searches a month,
+   and one search covers up to 100 papers, so the daily crawl uses about 30.
+2. Copy the key from <https://serpapi.com/manage-api-key>.
+3. In this repository's **Settings → Secrets and variables → Actions**, add a
+   repository secret named `SERPAPI_API_KEY` with that key.
+4. Run the workflow once by hand (**Actions → Daily citation update → Run
+   workflow**) rather than waiting for the next scheduled slot.
+
+Without the secret the workflow behaves as before: it logs a warning on each
+refused run, and the staleness check turns the run red after 48 hours. The key
+is never written to logs: it is kept out of `Settings`' repr and scrubbed from
+every error message.
+
 ### Timezones
 
 Snapshot timestamps are naive local times, and the whole history was recorded
@@ -108,6 +137,7 @@ All settings come from the environment; there is no config file to edit.
 | `SCHOLAR_RETRY_AFTER_MINUTES` | `60` | Delay before retrying a failed update |
 | `SCHOLAR_TIMEOUT` | `30` | HTTP timeout in seconds |
 | `SCHOLAR_USER_AGENT` | Chrome UA | Request user agent |
+| `SCHOLAR_SERPAPI_KEY` | unset | SerpApi key, used when Google refuses the direct scrape |
 
 `SCHOLAR_HOST` defaults to localhost deliberately. The app has no
 authentication and its update endpoint triggers outbound scraping, so bind it
@@ -153,7 +183,7 @@ client, so the published site cannot drift from the live API.
 ## Development
 
 ```bash
-pytest        # 117 tests, no network access
+pytest        # 137 tests, no network access
 ruff check .
 ruff format .
 ```
