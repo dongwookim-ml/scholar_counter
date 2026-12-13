@@ -53,3 +53,18 @@ def test_rejects_non_numeric_port(monkeypatch):
 def test_auto_update_is_off_by_default():
     """GitHub Actions owns the crawl; a local scheduler would compete with it."""
     assert Settings().auto_update is False
+
+
+def test_serpapi_key_is_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("SCHOLAR_SERPAPI_KEY", "  abc123  ")
+    assert Settings.from_env().serpapi_key == "abc123"
+
+
+def test_empty_serpapi_key_means_none(monkeypatch):
+    """An unset GitHub secret is passed through as an empty string."""
+    monkeypatch.setenv("SCHOLAR_SERPAPI_KEY", "")
+    assert Settings.from_env().serpapi_key is None
+
+
+def test_serpapi_key_stays_out_of_repr():
+    assert "s3cret" not in repr(Settings(serpapi_key="s3cret"))

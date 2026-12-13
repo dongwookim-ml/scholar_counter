@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -44,6 +44,9 @@ class Settings:
     data_dir: Path = PROJECT_ROOT / "data" / "snapshots"
     request_timeout: float = 30.0
     user_agent: str = DEFAULT_USER_AGENT
+    # Optional SerpApi key, used when Google refuses to serve the profile
+    # directly. Kept out of repr so it cannot leak into logs or tracebacks.
+    serpapi_key: str | None = field(default=None, repr=False)
 
     # Scheduled updates. Off by default: GitHub Actions owns the daily
     # crawl, and a second scheduler would write competing snapshots.
@@ -79,6 +82,8 @@ class Settings:
             data_dir=Path(data_dir).expanduser() if data_dir else d.data_dir,
             request_timeout=float(os.environ.get("SCHOLAR_TIMEOUT", d.request_timeout)),
             user_agent=os.environ.get("SCHOLAR_USER_AGENT", d.user_agent),
+            # An unset GitHub secret arrives as an empty string, not as absent.
+            serpapi_key=os.environ.get("SCHOLAR_SERPAPI_KEY", "").strip() or None,
             auto_update=_env_bool("SCHOLAR_AUTO_UPDATE", d.auto_update),
             update_hour=_env_int("SCHOLAR_UPDATE_HOUR", d.update_hour),
             update_minute=_env_int("SCHOLAR_UPDATE_MINUTE", d.update_minute),

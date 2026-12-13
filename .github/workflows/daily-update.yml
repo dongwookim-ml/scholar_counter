@@ -5,6 +5,11 @@
 # Instead this runs several times a day: each run lands on a different runner,
 # and the first one Google will serve records the day's snapshot. Later runs
 # see a fresh snapshot and exit immediately.
+#
+# Since 2026-10-30 Google has refused every runner, so luck alone no longer
+# gets through. With a SERPAPI_API_KEY repository secret, a refused scrape
+# falls back to SerpApi, which serves the same profile table. One call covers
+# up to 100 papers, so a day costs one search of the free plan's 250 a month.
 name: Daily citation update
 
 on:
@@ -58,12 +63,19 @@ jobs:
         if: github.event_name != 'push'
         env:
           PYTHONPATH: .
+          # Optional: empty when the secret is not set, which disables the fallback.
+          SCHOLAR_SERPAPI_KEY: ${{ secrets.SERPAPI_API_KEY }}
         run: |
           if python -m scholar_counter.cli update --skip-if-fresh-hours "$FRESH_HOURS"; then
             exit 0
           fi
-          # Not a failure worth alarming on: the next run gets a different IP.
-          echo "::warning::Scholar refused this runner. A later run will retry elsewhere."
+          # Not a failure worth alarming on here; the staleness check below
+          # turns the run red once the history has really fallen behind.
+          if [ -z "$SCHOLAR_SERPAPI_KEY" ]; then
+            echo "::warning::Scholar refused this runner, and no SERPAPI_API_KEY secret is set to fall back on. A later run will retry elsewhere."
+          else
+            echo "::warning::Scholar refused this runner and the SerpApi fallback failed too. A later run will retry."
+          fi
 
       - name: Commit the snapshot
         id: commit
